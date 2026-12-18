@@ -21,7 +21,13 @@
 
 ## 安装
 
-在 Kimi Code 中执行，路径替换为本仓库所在的本地目录：
+直接从 GitHub 安装：
+
+```text
+/plugins install https://github.com/Afzuik/kimi-tool-output-trimmer
+```
+
+也可以安装本地目录：
 
 ```text
 /plugins install /绝对路径/kimi-tool-output-trimmer
@@ -87,10 +93,17 @@ line 12000: ERROR: example failure
 
 看到 `PARTIAL result` 时，可使用 `Read` 或 `Grep` 检查 `full_output` 指向的完整内容。
 
+## 有无插件对比测试
+
+仓库包含 13 个可重复运行的工具结果场景。使用默认配置时，总字符数从 3,687,008 降至 140,288，减少 96.20%；所有裁剪原文均可完整恢复，关键错误信号和 MCP 图片附件均保留。
+
+详细数据见 [对比测试报告](benchmarks/results.md) 和 [机器可读结果](benchmarks/results.json)。
+
 ## 测试
 
 ```bash
 python3 -m unittest discover -s tests -v
+python3 benchmarks/run_benchmarks.py
 ```
 
 测试覆盖短结果放行、头尾裁剪、错误行提取、原文完整性、MCP 内容块、结构化数据、工具排除、禁用配置及异常回退。
@@ -104,6 +117,10 @@ kimi-tool-output-trimmer/
 ├── SYSTEM.md
 ├── hooks/
 │   └── trim_tool_output.py
+├── benchmarks/
+│   ├── run_benchmarks.py
+│   ├── results.json
+│   └── results.md
 └── tests/
     └── test_trim_tool_output.py
 ```
