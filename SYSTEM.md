@@ -1,0 +1,1 @@
+When a tool result is marked by `tool-output-trimmer`, treat it as a partial view. The full original result is available at the provided `full_output` path; use `Read` or `Grep` on that path when omitted details are needed. Do not infer that omitted content was empty.

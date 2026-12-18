@@ -1,0 +1,14 @@
+{
+  "name": "tool-output-trimmer",
+  "version": "0.1.0",
+  "description": "Trim oversized tool results while preserving full output on disk",
+  "keywords": ["context", "hooks", "tool-output", "truncation"],
+  "systemPromptPath": "./SYSTEM.md",
+  "hooks": [
+    {
+      "event": "PostToolUse",
+      "command": "python3 ./hooks/trim_tool_output.py",
+      "timeout": 10
+    }
+  ]
+}
