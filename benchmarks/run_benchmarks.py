@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import platform
 import re
 import statistics
 import subprocess
@@ -148,19 +149,111 @@ def make_cases():
     ) + "Task completed successfully\n"
 
     return [
-        {"name": "短命令输出", "tool": "Bash", "response": "ok\n", "signals": []},
-        {"name": "大量 Git 未跟踪文件", "tool": "Bash", "response": git_status, "signals": []},
-        {"name": "构建日志与中段链接错误", "tool": "Bash", "response": "\n".join(build_lines), "signals": ["ERROR: linker failed", "Build failed"]},
-        {"name": "测试失败与末尾摘要", "tool": "Bash", "response": "\n".join(pytest_lines), "signals": ["FAILED tests/test_suite.py::test_payment_timeout", "1 failed, 4499 passed"]},
-        {"name": "带行号的大型源码读取", "tool": "Read", "response": read_source, "signals": []},
-        {"name": "大量 Grep 匹配", "tool": "Grep", "response": grep_results, "signals": []},
-        {"name": "长篇网页正文", "tool": "FetchURL", "response": article, "signals": []},
-        {"name": "MCP 结构化商品记录", "tool": "mcp__shop__query", "response": mcp_records, "signals": []},
-        {"name": "MCP 长文本与图片附件", "tool": "mcp__shop__query_with_image", "response": mcp_image, "signals": ["MCP query completed"], "attachments": [image]},
-        {"name": "中文运行日志", "tool": "Bash", "response": unicode_log, "signals": []},
-        {"name": "单行超大 JSON", "tool": "Bash", "response": single_line_json, "signals": ["request completed"]},
-        {"name": "网页搜索批量结果", "tool": "WebSearch", "response": web_search, "signals": []},
-        {"name": "后台任务长日志", "tool": "TaskOutput", "response": task_output, "signals": ["Task completed successfully"]},
+        {
+            "name": "短命令输出",
+            "tool": "Bash",
+            "response": "ok\n",
+            "signals": [],
+            "description": "验证低于阈值的小结果不会被改写，也不会生成原文转储文件。",
+            "construction": "使用固定字符串 `ok\\n`，共 3 个字符，直接覆盖短命令成功返回的最小形态。",
+        },
+        {
+            "name": "大量 Git 未跟踪文件",
+            "tool": "Bash",
+            "response": git_status,
+            "signals": [],
+            "description": "模拟仓库包含大量未跟踪文件时，`git status` 产生高度重复的路径列表。",
+            "construction": "以 `On branch main` 开头，生成 4,000 条 `?? data/brand-.../products/item-...json` 记录，品牌和商品编号按序号变化。",
+        },
+        {
+            "name": "构建日志与中段链接错误",
+            "tool": "Bash",
+            "response": "\n".join(build_lines),
+            "signals": ["ERROR: linker failed", "Build failed"],
+            "description": "验证普通编译日志被大幅压缩时，中段链接错误、警告和末尾失败状态仍然可见。",
+            "construction": "生成 6,000 条模块编译日志，在第 2,800 条附近插入 `ERROR: linker failed`，第 4,200 条附近插入弃用警告，末尾追加 ARM64 符号缺失和 `Build failed`。",
+        },
+        {
+            "name": "测试失败与末尾摘要",
+            "tool": "Bash",
+            "response": "\n".join(pytest_lines),
+            "signals": ["FAILED tests/test_suite.py::test_payment_timeout", "1 failed, 4499 passed"],
+            "description": "模拟长时间测试运行，检查中段失败用例、调用栈和末尾统计是否保留。",
+            "construction": "生成 4,500 条 pytest 通过记录，在第 2,200 条附近插入支付超时失败、Traceback 和断言内容，末尾添加 `1 failed, 4499 passed` 摘要。",
+        },
+        {
+            "name": "带行号的大型源码读取",
+            "tool": "Read",
+            "response": read_source,
+            "signals": [],
+            "description": "验证 Read 风格的行号前缀和源码内容可以裁剪，并能从原文恢复被省略的中段代码。",
+            "construction": "生成 3,000 个双行 Python 函数，共 6,000 行；每行带六位行号和制表符，函数体返回 `compute_item` 调用。",
+        },
+        {
+            "name": "大量 Grep 匹配",
+            "tool": "Grep",
+            "response": grep_results,
+            "signals": [],
+            "description": "模拟跨模块全文搜索返回大量匹配，测量路径、行号和重复代码片段的压缩效果。",
+            "construction": "生成 3,500 条 `src/module_.../handler_....py:行号: result = process_request(...)` 匹配记录。",
+        },
+        {
+            "name": "长篇网页正文",
+            "tool": "FetchURL",
+            "response": article,
+            "signals": [],
+            "description": "模拟网页正文提取结果，覆盖 HTML 标签、中英文混排和重复章节。",
+            "construction": "生成包含 2,500 个 `article` 章节的 HTML 字符串；每节包含标题、中文说明和英文上下文管理说明。",
+        },
+        {
+            "name": "MCP 结构化商品记录",
+            "tool": "mcp__shop__query",
+            "response": mcp_records,
+            "signals": [],
+            "description": "验证 MCP 的文本摘要与 `structuredContent` 同时存在时，结构化记录会纳入体积统计、裁剪和原文恢复。",
+            "construction": "构造一个文本内容块和 3,500 条商品记录；每条记录包含 ID、中英文名称、价格及品牌关键词数组。",
+        },
+        {
+            "name": "MCP 长文本与图片附件",
+            "tool": "mcp__shop__query_with_image",
+            "response": mcp_image,
+            "signals": ["MCP query completed"],
+            "attachments": [image],
+            "description": "验证长文本被替换为裁剪文本时，同一 MCP 结果中的图片内容块不会丢失。",
+            "construction": "构造 8,000 条重复记录文本，前后分别添加查询开始和完成标记，再附加一个 `kimi-file://` 图片内容块。",
+        },
+        {
+            "name": "中文运行日志",
+            "tool": "Bash",
+            "response": unicode_log,
+            "signals": [],
+            "description": "衡量非 ASCII 文本占比较高时的上下文收益，覆盖中文品牌采集任务日志。",
+            "construction": "生成 8,000 条带时间戳的中文日志，内容包含任务编号、商品配色、图片下载和断点恢复状态。",
+        },
+        {
+            "name": "单行超大 JSON",
+            "tool": "Bash",
+            "response": single_line_json,
+            "signals": ["request completed"],
+            "description": "验证没有换行符的超长结果也能按字符裁剪，并保留末尾状态字段。",
+            "construction": "序列化一个单行 JSON 对象，包含成功状态、300,000 个 `x` 组成的 payload，以及末尾 `request completed` 消息。",
+        },
+        {
+            "name": "网页搜索批量结果",
+            "tool": "WebSearch",
+            "response": web_search,
+            "signals": [],
+            "description": "模拟搜索工具返回大量标题、URL 和摘要，测量多行重复结果的压缩效果。",
+            "construction": "生成 1,400 组搜索结果，每组包含 Title、example.com URL 和关于上下文裁剪的英文 Snippet。",
+        },
+        {
+            "name": "后台任务长日志",
+            "tool": "TaskOutput",
+            "response": task_output,
+            "signals": ["Task completed successfully"],
+            "description": "模拟后台任务批量处理日志，检查 worker 状态被裁剪后，末尾完成标记仍然保留。",
+            "construction": "生成 4,000 条 worker、批次、状态和耗时记录，开头添加 `Task started`，末尾添加 `Task completed successfully`。",
+        },
     ]
 
 
@@ -250,6 +343,8 @@ def run():
             results.append(
                 {
                     "name": case["name"],
+                    "description": case["description"],
+                    "construction": case["construction"],
                     "tool": case["tool"],
                     "original_chars": original_chars,
                     "without_plugin_chars": len(without_text),
@@ -260,6 +355,7 @@ def run():
                     "hook_elapsed_ms": round(elapsed_ms, 2),
                     "trimmed": trimmed,
                     "full_output_preserved": preserved,
+                    "critical_signals": signals,
                     "critical_signals_preserved": signals_preserved,
                     "attachments_preserved": attachments_preserved,
                 }
@@ -295,6 +391,7 @@ def run():
         "plugin_version": manifest["version"],
         "method": "Same tool_response passed through directly versus processed by the real PostToolUse hook subprocess.",
         "token_estimator": "Approximation only: one token per non-ASCII character and one token per four ASCII characters.",
+        "environment": {"platform": platform.platform(), "python": platform.python_version()},
         "config": config,
         "summary": summary,
         "results": results,
@@ -313,6 +410,12 @@ def markdown(report):
         "",
         "- **无插件**：工具结果直接进入上下文。",
         "- **有插件**：实际启动本仓库的 `PostToolUse` Hook 子进程，使用默认配置处理结果。",
+        "",
+        "所有输入由 `run_benchmarks.py` 在内存中确定性生成，不调用外部服务。每个场景使用相同输入运行两种路径；有插件路径使用临时 `KIMI_CODE_HOME`，避免读取个人配置或写入真实会话目录。输出校验完成后，临时原文自动删除。",
+        "",
+        "运行环境：{0}，Python {1}。耗时包含 Python 启动、JSON 输入输出、裁剪及原文写入。".format(
+            report["environment"]["platform"], report["environment"]["python"]
+        ),
         "",
         "字符数统计模型可见的文本内容。估算 token 采用“非 ASCII 字符约 1 token、ASCII 字符约 4 字符 1 token”，仅用于相对比较，并非模型计费数据。",
         "",
@@ -347,9 +450,31 @@ def markdown(report):
                 preserved=preserved, **item
             )
         )
+    lines.extend(["", "## 场景说明、构造方式与结果", ""])
+    for index, item in enumerate(report["results"], 1):
+        if item["full_output_preserved"] is None:
+            integrity = "未触发裁剪，原结果保持不变。"
+        else:
+            integrity = "完整原文与输入一致，可通过 `full_output` 恢复。"
+        signals = "、".join("`{0}`".format(signal) for signal in item["critical_signals"])
+        signal_check = signals + "；均保留。" if signals else "未指定额外关键信号。"
+        lines.extend(
+            [
+                "### {0}. {1}".format(index, item["name"]),
+                "",
+                "- **场景目的**：{description}".format(**item),
+                "- **数据构造**：{construction}".format(**item),
+                "- **模拟工具**：`{tool}`".format(**item),
+                "- **体积结果**：无插件 {original_chars:,} 字符，有插件 {with_plugin_chars:,} 字符，减少 {reduction_percent:.2f}%；估算 token 从 {without_plugin_estimated_tokens:,} 降至 {with_plugin_estimated_tokens:,}。".format(**item),
+                "- **处理耗时**：{hook_elapsed_ms:.2f} ms。".format(**item),
+                "- **完整性**：{0}{1}".format(integrity, signal_check),
+            ]
+        )
+        if item["attachments_preserved"] is not None:
+            lines.append("- **附件检查**：MCP 图片内容块保留：{0}。".format(item["attachments_preserved"]))
+        lines.append("")
     lines.extend(
         [
-            "",
             "## 完整性断言",
             "",
             "- 超过阈值的每个场景都必须触发裁剪，且输出字符数下降。",

@@ -97,7 +97,7 @@ line 12000: ERROR: example failure
 
 仓库包含 13 个可重复运行的工具结果场景。使用默认配置时，总字符数从 3,687,008 降至 140,288，减少 96.20%；所有裁剪原文均可完整恢复，关键错误信号和 MCP 图片附件均保留。
 
-详细数据见 [对比测试报告](benchmarks/results.md) 和 [机器可读结果](benchmarks/results.json)。
+详细数据、每个场景的目的和构造方法见 [对比测试报告](benchmarks/results.md)，原始指标及说明字段见 [机器可读结果](benchmarks/results.json)。
 
 ## 测试
 

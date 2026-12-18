@@ -1,8 +1,12 @@
 {
-  "generated_at": "2026-12-18T12:55:46.159901+00:00",
+  "generated_at": "2026-12-18T14:30:40.748684+00:00",
   "plugin_version": "0.1.0",
   "method": "Same tool_response passed through directly versus processed by the real PostToolUse hook subprocess.",
   "token_estimator": "Approximation only: one token per non-ASCII character and one token per four ASCII characters.",
+  "environment": {
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "python": "3.9.6"
+  },
   "config": {
     "enabled": true,
     "threshold_chars": 24000,
@@ -32,8 +36,8 @@
     "total_without_plugin_estimated_tokens": 1179002,
     "total_with_plugin_estimated_tokens": 41998,
     "estimated_token_reduction_percent": 96.44,
-    "average_hook_elapsed_ms": 56.99,
-    "max_hook_elapsed_ms": 134.43,
+    "average_hook_elapsed_ms": 51.73,
+    "max_hook_elapsed_ms": 126.62,
     "all_trimmed_outputs_recoverable": true,
     "all_critical_signals_preserved": true,
     "all_attachments_preserved": true
@@ -41,6 +45,8 @@
   "results": [
     {
       "name": "短命令输出",
+      "description": "验证低于阈值的小结果不会被改写，也不会生成原文转储文件。",
+      "construction": "使用固定字符串 `ok\\n`，共 3 个字符，直接覆盖短命令成功返回的最小形态。",
       "tool": "Bash",
       "original_chars": 3,
       "without_plugin_chars": 3,
@@ -48,14 +54,17 @@
       "without_plugin_estimated_tokens": 1,
       "with_plugin_estimated_tokens": 1,
       "reduction_percent": 0.0,
-      "hook_elapsed_ms": 33.29,
+      "hook_elapsed_ms": 24.44,
       "trimmed": false,
       "full_output_preserved": null,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "大量 Git 未跟踪文件",
+      "description": "模拟仓库包含大量未跟踪文件时，`git status` 产生高度重复的路径列表。",
+      "construction": "以 `On branch main` 开头，生成 4,000 条 `?? data/brand-.../products/item-...json` 记录，品牌和商品编号按序号变化。",
       "tool": "Bash",
       "original_chars": 180015,
       "without_plugin_chars": 180015,
@@ -63,14 +72,17 @@
       "without_plugin_estimated_tokens": 45004,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 93.36,
-      "hook_elapsed_ms": 46.07,
+      "hook_elapsed_ms": 39.67,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "构建日志与中段链接错误",
+      "description": "验证普通编译日志被大幅压缩时，中段链接错误、警告和末尾失败状态仍然可见。",
+      "construction": "生成 6,000 条模块编译日志，在第 2,800 条附近插入 `ERROR: linker failed`，第 4,200 条附近插入弃用警告，末尾追加 ARM64 符号缺失和 `Build failed`。",
       "tool": "Bash",
       "original_chars": 323046,
       "without_plugin_chars": 323046,
@@ -78,14 +90,20 @@
       "without_plugin_estimated_tokens": 80762,
       "with_plugin_estimated_tokens": 2583,
       "reduction_percent": 96.8,
-      "hook_elapsed_ms": 59.96,
+      "hook_elapsed_ms": 49.2,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [
+        "ERROR: linker failed",
+        "Build failed"
+      ],
       "critical_signals_preserved": true,
       "attachments_preserved": null
     },
     {
       "name": "测试失败与末尾摘要",
+      "description": "模拟长时间测试运行，检查中段失败用例、调用栈和末尾统计是否保留。",
+      "construction": "生成 4,500 条 pytest 通过记录，在第 2,200 条附近插入支付超时失败、Traceback 和断言内容，末尾添加 `1 failed, 4499 passed` 摘要。",
       "tool": "Bash",
       "original_chars": 192552,
       "without_plugin_chars": 192552,
@@ -93,14 +111,20 @@
       "without_plugin_estimated_tokens": 48138,
       "with_plugin_estimated_tokens": 2596,
       "reduction_percent": 94.61,
-      "hook_elapsed_ms": 44.59,
+      "hook_elapsed_ms": 41.99,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [
+        "FAILED tests/test_suite.py::test_payment_timeout",
+        "1 failed, 4499 passed"
+      ],
       "critical_signals_preserved": true,
       "attachments_preserved": null
     },
     {
       "name": "带行号的大型源码读取",
+      "description": "验证 Read 风格的行号前缀和源码内容可以裁剪，并能从原文恢复被省略的中段代码。",
+      "construction": "生成 3,000 个双行 Python 函数，共 6,000 行；每行带六位行号和制表符，函数体返回 `compute_item` 调用。",
       "tool": "Read",
       "original_chars": 222780,
       "without_plugin_chars": 222780,
@@ -108,14 +132,17 @@
       "without_plugin_estimated_tokens": 55695,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 94.63,
-      "hook_elapsed_ms": 54.48,
+      "hook_elapsed_ms": 44.43,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "大量 Grep 匹配",
+      "description": "模拟跨模块全文搜索返回大量匹配，测量路径、行号和重复代码片段的压缩效果。",
+      "construction": "生成 3,500 条 `src/module_.../handler_....py:行号: result = process_request(...)` 匹配记录。",
       "tool": "Grep",
       "original_chars": 281194,
       "without_plugin_chars": 281194,
@@ -123,14 +150,17 @@
       "without_plugin_estimated_tokens": 70298,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 95.75,
-      "hook_elapsed_ms": 59.86,
+      "hook_elapsed_ms": 50.01,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "长篇网页正文",
+      "description": "模拟网页正文提取结果，覆盖 HTML 标签、中英文混排和重复章节。",
+      "construction": "生成包含 2,500 个 `article` 章节的 HTML 字符串；每节包含标题、中文说明和英文上下文管理说明。",
       "tool": "FetchURL",
       "original_chars": 321697,
       "without_plugin_chars": 321697,
@@ -138,14 +168,17 @@
       "without_plugin_estimated_tokens": 140424,
       "with_plugin_estimated_tokens": 5149,
       "reduction_percent": 96.28,
-      "hook_elapsed_ms": 62.13,
+      "hook_elapsed_ms": 54.15,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "MCP 结构化商品记录",
+      "description": "验证 MCP 的文本摘要与 `structuredContent` 同时存在时，结构化记录会纳入体积统计、裁剪和原文恢复。",
+      "construction": "构造一个文本内容块和 3,500 条商品记录；每条记录包含 ID、中英文名称、价格及品牌关键词数组。",
       "tool": "mcp__shop__query",
       "original_chars": 707799,
       "without_plugin_chars": 707799,
@@ -153,14 +186,17 @@
       "without_plugin_estimated_tokens": 182200,
       "with_plugin_estimated_tokens": 3075,
       "reduction_percent": 98.31,
-      "hook_elapsed_ms": 134.43,
+      "hook_elapsed_ms": 126.62,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "MCP 长文本与图片附件",
+      "description": "验证长文本被替换为裁剪文本时，同一 MCP 结果中的图片内容块不会丢失。",
+      "construction": "构造 8,000 条重复记录文本，前后分别添加查询开始和完成标记，再附加一个 `kimi-file://` 图片内容块。",
       "tool": "mcp__shop__query_with_image",
       "original_chars": 200037,
       "without_plugin_chars": 200037,
@@ -168,14 +204,19 @@
       "without_plugin_estimated_tokens": 50009,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 94.02,
-      "hook_elapsed_ms": 41.13,
+      "hook_elapsed_ms": 39.91,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [
+        "MCP query completed"
+      ],
       "critical_signals_preserved": true,
       "attachments_preserved": true
     },
     {
       "name": "中文运行日志",
+      "description": "衡量非 ASCII 文本占比较高时的上下文收益，覆盖中文品牌采集任务日志。",
+      "construction": "生成 8,000 条带时间戳的中文日志，内容包含任务编号、商品配色、图片下载和断点恢复状态。",
       "tool": "Bash",
       "original_chars": 478890,
       "without_plugin_chars": 478890,
@@ -183,14 +224,17 @@
       "without_plugin_estimated_tokens": 311722,
       "with_plugin_estimated_tokens": 7671,
       "reduction_percent": 97.5,
-      "hook_elapsed_ms": 74.75,
+      "hook_elapsed_ms": 73.71,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "单行超大 JSON",
+      "description": "验证没有换行符的超长结果也能按字符裁剪，并保留末尾状态字段。",
+      "construction": "序列化一个单行 JSON 对象，包含成功状态、300,000 个 `x` 组成的 payload，以及末尾 `request completed` 消息。",
       "tool": "Bash",
       "original_chars": 300068,
       "without_plugin_chars": 300068,
@@ -198,14 +242,19 @@
       "without_plugin_estimated_tokens": 75017,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 96.02,
-      "hook_elapsed_ms": 42.63,
+      "hook_elapsed_ms": 42.45,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [
+        "request completed"
+      ],
       "critical_signals_preserved": true,
       "attachments_preserved": null
     },
     {
       "name": "网页搜索批量结果",
+      "description": "模拟搜索工具返回大量标题、URL 和摘要，测量多行重复结果的压缩效果。",
+      "construction": "生成 1,400 组搜索结果，每组包含 Title、example.com URL 和关于上下文裁剪的英文 Snippet。",
       "tool": "WebSearch",
       "original_chars": 235780,
       "without_plugin_chars": 235780,
@@ -213,14 +262,17 @@
       "without_plugin_estimated_tokens": 58945,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 94.93,
-      "hook_elapsed_ms": 43.46,
+      "hook_elapsed_ms": 43.72,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [],
       "critical_signals_preserved": null,
       "attachments_preserved": null
     },
     {
       "name": "后台任务长日志",
+      "description": "模拟后台任务批量处理日志，检查 worker 状态被裁剪后，末尾完成标记仍然保留。",
+      "construction": "生成 4,000 条 worker、批次、状态和耗时记录，开头添加 `Task started`，末尾添加 `Task completed successfully`。",
       "tool": "TaskOutput",
       "original_chars": 243147,
       "without_plugin_chars": 243147,
@@ -228,9 +280,12 @@
       "without_plugin_estimated_tokens": 60787,
       "with_plugin_estimated_tokens": 2989,
       "reduction_percent": 95.08,
-      "hook_elapsed_ms": 44.03,
+      "hook_elapsed_ms": 42.19,
       "trimmed": true,
       "full_output_preserved": true,
+      "critical_signals": [
+        "Task completed successfully"
+      ],
       "critical_signals_preserved": true,
       "attachments_preserved": null
     }
