@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import mmap
 import os
 import re
 import sys
@@ -18,6 +19,7 @@ DEFAULT_CONFIG = {
     "signal_line_chars": 300,
     "signal_pattern": r"(?i)(?:\berror\b|\bfailed\b|\bfailure\b|\bexception\b|\btraceback\b|\bfatal\b|失败|错误|异常|报错)",
     "excluded_tools": ["ReadMediaFile", "Skill", "AskUserQuestion", "ExitPlanMode"],
+    "session_output_fallback": True,
     "spill_directory": "",
 }
 
@@ -52,7 +54,7 @@ def load_config():
 
 
 def validate_config(config):
-    for key in ("enabled", "preserve_signal_lines"):
+    for key in ("enabled", "preserve_signal_lines", "session_output_fallback"):
         if not isinstance(config.get(key), bool):
             raise ConfigError("{0} must be a boolean".format(key))
 
@@ -131,6 +133,99 @@ def text_blocks(blocks):
 def safe_name(value):
     cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(value or "unknown")).strip("-.")
     return (cleaned or "unknown")[:80]
+
+
+def wire_result(wire_path, tool_call_id):
+    markers = [
+        '"toolCallId":"{0}"'.format(tool_call_id).encode("utf-8"),
+        '"toolCallId": "{0}"'.format(tool_call_id).encode("utf-8"),
+    ]
+    with wire_path.open("rb") as handle:
+        if os.fstat(handle.fileno()).st_size == 0:
+            return None
+        with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            for marker in markers:
+                position = len(data)
+                while position > 0:
+                    found = data.rfind(marker, 0, position)
+                    if found < 0:
+                        break
+                    line_start = data.rfind(b"\n", 0, found) + 1
+                    line_end = data.find(b"\n", found)
+                    if line_end < 0:
+                        line_end = len(data)
+                    try:
+                        record = json.loads(data[line_start:line_end])
+                    except json.JSONDecodeError:
+                        record = None
+                    if record:
+                        event = record.get("event", {})
+                        if event.get("type") == "tool.result" and event.get("toolCallId") == tool_call_id:
+                            result = event.get("result")
+                            if isinstance(result, dict) and "output" in result:
+                                return result["output"]
+                            if isinstance(result, dict) and "content" in result:
+                                return result["content"]
+                            return result
+                    position = found
+    return None
+
+
+def session_root(payload):
+    session_id = str(payload.get("session_id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", session_id):
+        return None
+    sessions = kimi_home() / "sessions"
+    paths = [path for path in sessions.glob("*/{0}".format(session_id)) if path.is_dir()]
+    if not paths:
+        return None
+    return max(paths, key=lambda path: path.stat().st_mtime_ns)
+
+
+def session_task_result(payload):
+    root = session_root(payload)
+    preview = payload.get("tool_output")
+    if root is None or not isinstance(preview, str) or not preview:
+        return None
+    tasks = root / "agents" / "main" / "tasks"
+    paths = [path for path in tasks.glob("*/output.log") if path.is_file()]
+    paths.sort(key=lambda path: path.stat().st_mtime_ns, reverse=True)
+    for path in paths:
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            prefix = handle.read(len(preview))
+            if prefix != preview:
+                continue
+            handle.seek(0)
+            return handle.read()
+    return None
+
+
+def session_wire_result(payload):
+    root = session_root(payload)
+    tool_call_id = str(payload.get("tool_call_id") or "")
+    if root is None or not tool_call_id:
+        return None
+    wire_path = root / "agents" / "main" / "wire.jsonl"
+    if not wire_path.is_file():
+        return None
+    return wire_result(wire_path, tool_call_id)
+
+
+def extract_response(payload, config):
+    if "tool_response" in payload:
+        return payload["tool_response"], True
+    if "tool_output" not in payload:
+        return None, False
+    if config["session_output_fallback"]:
+        try:
+            full_result = session_task_result(payload)
+            if full_result is None:
+                full_result = session_wire_result(payload)
+        except (OSError, ValueError, json.JSONDecodeError):
+            full_result = None
+        if full_result is not None:
+            return full_result, True
+    return payload["tool_output"], True
 
 
 def spill_original(response, payload, config):
@@ -249,10 +344,12 @@ def run(payload):
         return None
 
     tool_name = str(payload.get("tool_name") or "unknown")
-    if tool_name in config["excluded_tools"] or "tool_response" not in payload:
+    if tool_name in config["excluded_tools"]:
         return None
 
-    response = payload["tool_response"]
+    response, present = extract_response(payload, config)
+    if not present:
+        return None
     text = response_text(response)
     if len(text) <= config["threshold_chars"]:
         return None

@@ -1,6 +1,6 @@
 {
   "name": "tool-output-trimmer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Trim oversized tool results while preserving full output on disk",
   "keywords": ["context", "hooks", "tool-output", "truncation"],
   "systemPromptPath": "./SYSTEM.md",

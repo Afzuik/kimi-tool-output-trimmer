@@ -13,7 +13,7 @@ SCRIPT = PLUGIN_ROOT / "hooks" / "trim_tool_output.py"
 
 
 class HookTest(unittest.TestCase):
-    def run_hook(self, payload, config=None, raw_input=None):
+    def run_hook(self, payload, config=None, raw_input=None, wire_output=None, task_output=None):
         temp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, str(temp))
         config_path = temp / "config.json"
@@ -30,6 +30,21 @@ class HookTest(unittest.TestCase):
         env["KIMI_CODE_HOME"] = str(temp / "kimi-home")
         env["KIMI_TOOL_OUTPUT_TRIMMER_CONFIG"] = str(config_path)
         env["KIMI_PLUGIN_ROOT"] = str(PLUGIN_ROOT)
+        if wire_output is not None:
+            wire = temp / "kimi-home" / "sessions" / "wd_test" / "session-test" / "agents" / "main" / "wire.jsonl"
+            wire.parent.mkdir(parents=True)
+            record = {
+                "event": {
+                    "type": "tool.result",
+                    "toolCallId": "tool-test",
+                    "result": {"output": wire_output},
+                }
+            }
+            wire.write_text(json.dumps(record) + "\n", encoding="utf-8")
+        if task_output is not None:
+            task_log = temp / "kimi-home" / "sessions" / "wd_test" / "session-test" / "agents" / "main" / "tasks" / "bash-test" / "output.log"
+            task_log.parent.mkdir(parents=True)
+            task_log.write_text(task_output, encoding="utf-8")
         completed = subprocess.run(
             [sys.executable, str(SCRIPT)],
             input=raw_input if raw_input is not None else json.dumps(payload),
@@ -114,6 +129,30 @@ class HookTest(unittest.TestCase):
         result, completed, _ = self.run_hook({}, raw_input="{not-json")
         self.assertIsNone(result)
         self.assertIn("tool-output-trimmer:", completed.stderr)
+
+    def test_kimi_tool_output_reads_full_result_from_task_log(self):
+        original = "task-start\n" + "ordinary line\n" * 300 + "task-end"
+        preview = "".join(original.splitlines(True)[:5])
+        payload = self.payload(preview)
+        payload["tool_output"] = payload.pop("tool_response")
+        result, _, _ = self.run_hook(payload, task_output=original)
+        updated = result["hookSpecificOutput"]["updatedToolOutput"]
+        self.assertIn("task-start", updated)
+        self.assertIn("task-end", updated)
+        full_path = Path(updated.split("full_output=", 1)[1].splitlines()[0])
+        self.assertEqual(full_path.read_text(encoding="utf-8"), original)
+
+    def test_kimi_tool_output_reads_full_result_from_session_wire(self):
+        original = "wire-start\n" + "ordinary line\n" * 300 + "wire-end"
+        payload = self.payload("preview only")
+        payload["tool_output"] = payload.pop("tool_response")
+        payload["tool_call_id"] = "tool-test"
+        result, _, _ = self.run_hook(payload, wire_output=original)
+        updated = result["hookSpecificOutput"]["updatedToolOutput"]
+        self.assertIn("wire-start", updated)
+        self.assertIn("wire-end", updated)
+        full_path = Path(updated.split("full_output=", 1)[1].splitlines()[0])
+        self.assertEqual(full_path.read_text(encoding="utf-8"), original)
 
     def test_missing_tool_response_is_unchanged(self):
         result, completed, _ = self.run_hook({"hook_event_name": "PostToolUse", "tool_name": "Bash"})

@@ -46,11 +46,14 @@
   "tail_ratio": 0.55,
   "preserve_signal_lines": true,
   "signal_max_lines": 20,
-  "signal_line_chars": 300
+  "signal_line_chars": 300,
+  "session_output_fallback": true
 }
 ```
 
 默认排除 `ReadMediaFile`、`Skill`、`AskUserQuestion` 和 `ExitPlanMode`。
+
+Kimi Code 的 `PostToolUse` 输入可能只包含 `tool_output` 预览。启用 `session_output_fallback` 时，插件会在当前会话的任务输出日志中匹配该预览并读取完整结果；无法确认完整内容时保持原结果。也可通过 `tool_response` 直接接收其他 Harness 提供的完整结果。
 
 ## 自定义配置
 
@@ -99,6 +102,16 @@ line 12000: ERROR: example failure
 
 详细数据、每个场景的目的和构造方法见 [对比测试报告](benchmarks/results.md)，原始指标及说明字段见 [机器可读结果](benchmarks/results.json)。
 
+## 真实模型 A/B 测试
+
+`evaluation/` 包含 8 个真实模型任务，分别覆盖开头、结尾、普通中段事实、中段错误、多事实、JSONL、中文及干扰答案。每组使用独立会话运行，并记录通过率、端到端耗时、工具调用数和完整原文检索行为。
+
+- [测试报告](evaluation/model-ab-report.md)
+- [机器可读汇总](evaluation/model-ab-results.json)
+- [测试运行器](evaluation/run_model_ab.py)
+
+本机使用 `kimi-code/k3` 完成 32 次真实运行后，两组严格通过率均为 87.50%，答案准确率均为 100%；有插件组包含原文检索在内的工具结果文本量减少 70.91%，平均端到端耗时增加 18.52%。详细场景、单次结果和样本限制见报告。
+
 ## 测试
 
 ```bash
@@ -121,6 +134,11 @@ kimi-tool-output-trimmer/
 │   ├── run_benchmarks.py
 │   ├── results.json
 │   └── results.md
+├── evaluation/
+│   ├── run_model_ab.py
+│   ├── summarize_model_ab.py
+│   ├── model-ab-report.md
+│   └── model-ab-results.json
 └── tests/
     └── test_trim_tool_output.py
 ```

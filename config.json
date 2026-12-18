@@ -9,5 +9,6 @@
   "signal_line_chars": 300,
   "signal_pattern": "(?i)(?:\\berror\\b|\\bfailed\\b|\\bfailure\\b|\\bexception\\b|\\btraceback\\b|\\bfatal\\b|失败|错误|异常|报错)",
   "excluded_tools": ["ReadMediaFile", "Skill", "AskUserQuestion", "ExitPlanMode"],
+  "session_output_fallback": true,
   "spill_directory": ""
 }
